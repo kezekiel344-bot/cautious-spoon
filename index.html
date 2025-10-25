@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>A Gift for Ann 🌹</title>
+  <meta name="description" content="Friendly interactive gift for Ann with roses, confetti, sparkles, fireworks, and background music (YouTube)." />
+  <style>
+    body { margin:0; overflow:hidden; background:linear-gradient(270deg,#ff4d6d,#6a5acd,#00c9ff); background-size:600% 600%; animation:gradientShift 20s ease infinite; touch-action:none; }
+    @keyframes gradientShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+    canvas{display:block}
+    #msg{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);color:#fff;font-size:2em;font-family:Poppins,system-ui,Segoe UI,Roboto,sans-serif;text-align:center;opacity:0;transition:opacity 2s;text-shadow:0 0 15px #ff99cc,0 0 30px #ff66ff;animation:pulse 3s infinite;pointer-events:none}
+    @keyframes pulse{0%,100%{text-shadow:0 0 10px #ff99cc,0 0 20px #ff66ff}50%{text-shadow:0 0 25px #ff3399,0 0 50px #ff66ff}}
+    #hidden{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);color:#ffe066;font-size:1.5em;font-family:Poppins,system-ui,Segoe UI,Roboto,sans-serif;opacity:0;transition:opacity 2s;text-shadow:0 0 12px rgba(255,224,102,0.7);pointer-events:none}
+    #nowPlaying{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);color:#fff;font-size:1em;font-family:Poppins,system-ui,Segoe UI,Roboto,sans-serif;opacity:0.9;pointer-events:none}
+    #hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,0.95);font-size:0.95em;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,0.25);backdrop-filter:blur(3px);box-shadow:0 4px 16px rgba(0,0,0,0.25)}
+    /* keep iframe full-screen but invisible visually (audio only) */
+    #yt-player { position: absolute; width: 1px; height: 1px; left: -9999px; top: -9999px; opacity: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <!-- YouTube player (hidden visually; audio controlled by script) -->
+  <div id="yt-player"></div>
+
+  <canvas id="art"></canvas>
+
+  <div id="msg">🌹 For Ann 🌹<br>From your friend Ezekiel ✨</div>
+  <div id="hidden">🎉 You make the world brighter just by being you 🎉</div>
+  <div id="nowPlaying">▶︎ Playing: YouTube track</div>
+  <div id="hint">Tip: tap anywhere to reveal a surprise and fireworks! Drag to paint sparkles ✨</div>
+
+  <!-- YouTube IFrame API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <script>
+    // --- Canvas setup ---
+    const canvas = document.getElementById("art");
+    const ctx = canvas.getContext("2d");
+    function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+    resize(); addEventListener("resize", resize);
+
+    // Fractal art variables
+    let hue = 0, shapeStep = 0;
+    function drawShape(x,y,size,rotation,color){
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(rotation);
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      for(let j=0;j<2;j++){
+        ctx.lineTo(size*1.2,0);
+        ctx.rotate((60*Math.PI)/180);
+        ctx.lineTo(300,0);
+        ctx.rotate((121*Math.PI)/180);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    function animateFractal(){
+      hue += 0.5;
+      shapeStep += 1;
+      const color = `hsl(${hue%360},100%,60%)`;
+      drawShape(canvas.width/2, canvas.height/2, shapeStep, shapeStep*0.05, color);
+      requestAnimationFrame(animateFractal);
+    }
+    animateFractal();
+
+    // Roses
+    const roses=[];
+    class Rose{ constructor(){ this.size = Math.random()*30+20; this.speed = Math.random()*1+0.5; this.x=Math.random()*canvas.width; this.y=Math.random()*canvas.height; }
+      draw(){ ctx.font = this.size+"px serif"; ctx.fillText("🌹", this.x, this.y); }
+      update(){ this.y += this.speed; if(this.y > canvas.height+30){ this.y = -30; this.x = Math.random()*canvas.width; } this.draw();}
+    }
+    for(let i=0;i<24;i++) roses.push(new Rose());
+
+    // Confetti
+    const confetti=[];
+    class Conf { constructor(){ this.x=Math.random()*canvas.width; this.y=Math.random()*canvas.height; this.size=Math.random()*8+4; this.speed=Math.random()*2+1; this.color=`hsl(${Math.random()*360},100%,50%)`; }
+      draw(){ ctx.fillStyle=this.color; ctx.fillRect(this.x,this.y,this.size,this.size); }
+      update(){ this.y += this.speed; if(this.y>canvas.height+10){ this.y=-10; this.x=Math.random()*canvas.width; } this.draw(); }
+    }
+    for(let i=0;i<50;i++) confetti.push(new Conf());
+
+    // Sparkles
+    const sparkles=[];
+    class Sparkle{ constructor(x,y){ this.x=x; this.y=y; this.size=Math.random()*5+2; this.life=60; this.color=`hsl(${Math.random()*360},100%,70%)`; }
+      draw(){ ctx.fillStyle=this.color; ctx.beginPath(); ctx.arc(this.x,this.y,this.size,0,Math.PI*2); ctx.fill(); }
+      update(){ this.y -= 0.5; this.life--; this.draw(); }
+    }
+    function addSpark(e){
+      const r = canvas.getBoundingClientRect();
+      let x,y;
+      if(e.touches && e.touches[0]){ x = e.touches[0].clientX - r.left; y = e.touches[0].clientY - r.top; }
+      else { x = e.clientX - r.left; y = e.clientY - r.top; }
+      sparkles.push(new Sparkle(x,y));
+    }
+    canvas.addEventListener("mousemove", addSpark);
+    canvas.addEventListener("touchmove", addSpark, { passive: true });
+
+    // Fireworks
+    const fireworks=[];
+    class Firework{
+      constructor(x,y){
+        this.particles=[];
+        for(let i=0;i<60;i++){
+          const angle = Math.random()*Math.PI*2;
+          const speed = Math.random()*4+2;
+          this.particles.push({ x,y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, life:65, color:`hsl(${Math.random()*360},100%,60%)` });
+        }
+      }
+      update(){
+        this.particles.forEach(p=>{
+          p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.life--;
+          ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x,p.y,2,0,Math.PI*2); ctx.fill();
+        });
+        this.particles = this.particles.filter(p=>p.life>0);
+      }
+    }
+    function triggerFireworkAt(e){
+      startYouTubeAudioIfNeeded();
+      document.getElementById("hidden").style.opacity = 1;
+      const rect = canvas.getBoundingClientRect();
+      let x,y;
+      if(e.touches && e.touches[0]){ x = e.touches[0].clientX - rect.left; y = e.touches[0].clientY - rect.top; }
+      else { x = e.clientX - rect.left; y = e.clientY - rect.top; }
+      fireworks.push(new Firework(x,y));
+    }
+    document.body.addEventListener("click", triggerFireworkAt);
+    document.body.addEventListener("touchstart", triggerFireworkAt, { passive: true });
+
+    // Combined animation loop
+    function animateAll(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      roses.forEach(r=>r.update());
+      confetti.forEach(c=>c.update());
+      for(let i=sparkles.length-1;i>=0;i--){ sparkles[i].update(); if(sparkles[i].life<=0) sparkles.splice(i,1); }
+      for(let i=fireworks.length-1;i>=0;i--){ fireworks[i].update(); if(fireworks[i].particles.length===0) fireworks.splice(i,1); }
+      requestAnimationFrame(animateAll);
+    }
+    animateAll();
+    setTimeout(()=>{ document.getElementById("msg").style.opacity = 1; }, 4000);
+
+    // --- YouTube embed & autoplay handling ---
+    // Video ID from the URL provided: https://youtu.be/kt3jIW6iPnw
+    const YT_VIDEO_ID = "kt3jIW6iPnw";
+
+    let ytPlayer;
+    let ytReady = false;
+    let audioStarted = false;
+
+    // Create an invisible player container
+    function onYouTubeIframeAPIReady(){
+      ytPlayer = new YT.Player('yt-player', {
+        height: '1',
+        width: '1',
+        videoId: YT_VIDEO_ID,
+        playerVars: {
+          autoplay: 1,         // attempt autoplay
+          controls: 0,
+          modestbranding: 1,
+          rel: 0,
+          loop: 1,
+          playlist: YT_VIDEO_ID,
+          playsinline: 1,
+          mute: 1              // start muted so autoplay is more likely to succeed
+        },
+        events: {
+          'onReady': (e)=>{ ytReady = true; /* keep muted until user gesture */ },
+          'onStateChange': ()=>{}
+        }
+      });
+    }
+
+    // If user interacts, unmute and play (mobile browsers allow audio after gesture)
+    function startYouTubeAudioIfNeeded(){
+      if(!ytReady) return;
+      if(audioStarted) return;
+      try {
+        // play then unmute so sound starts after gesture
+        ytPlayer.playVideo();
+        ytPlayer.unMute();
+      } catch(e){}
+      audioStarted = true;
+      document.getElementById("nowPlaying").textContent = "▶︎ Playing: YouTube audio";
+    }
+
+    // Also attempt to start audio on first pointerdown to satisfy autoplay restrictions
+    function firstGestureHandler(){
+      startYouTubeAudioIfNeeded();
+      window.removeEventListener('pointerdown', firstGestureHandler);
+    }
+    window.addEventListener('pointerdown', firstGestureHandler, { once: true });
+
+    // Expose global callback required by YouTube API
+    window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+  </script>
+</body>
+</html>
